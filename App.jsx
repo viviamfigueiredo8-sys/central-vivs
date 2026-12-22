@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { supabase } from './supabase'
 import CommandBar from './CommandBar.jsx'
 import Login from './Login.jsx'
+import Conteudo from './Conteudo.jsx'
 
 const tabs = [
   { id: 'conteudo', label: 'Conteúdo', short: 'Conteúdo', icon: 'M4 20h4L19 9l-4-4L4 16v4z' },
@@ -69,12 +70,10 @@ export default function App() {
         <CommandBar />
         <main className="mt-8">
           <h1 className="mb-5 font-titulo text-4xl">{current.label}</h1>
-          {tab === 'financas' ? <Accounts /> : (
+         {tab === 'conteudo' ? (
+            <Conteudo />
+          ) : tab === 'financas' ? (
+            <Accounts />
+          ) : (
             <p className="rounded-2xl border border-dashed border-borda bg-bege p-8">Esta aba está pronta para receber as funções da próxima fase.</p>
           )}
-          <button onClick={() => supabase.auth.signOut()} className="mt-8 text-sm underline md:hidden">Sair</button>
-        </main>
-      </div>
-    </div>
-  )
-}
