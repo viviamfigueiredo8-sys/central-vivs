@@ -20,6 +20,13 @@ const STATUS_ESTILO = {
   Postado: 'bg-[#4A3426] text-[#F7F3EE]',
 }
 
+function normalizarLink(valor) {
+  const limpo = (valor || '').trim()
+  if (!limpo) return ''
+  if (/^https?:\/\//i.test(limpo)) return limpo
+  return `https://${limpo}`
+}
+
 export default function Conteudo() {
   const [itens, setItens] = useState([])
   const [loading, setLoading] = useState(true)
@@ -31,6 +38,7 @@ export default function Conteudo() {
   const [conta, setConta] = useState(CONTAS[0])
   const [status, setStatus] = useState('Ideia')
   const [notas, setNotas] = useState('')
+  const [referencia, setReferencia] = useState('')
   const [salvando, setSalvando] = useState(false)
 
   async function carregarConteudos() {
@@ -56,25 +64,35 @@ export default function Conteudo() {
     const { data: userData } = await supabase.auth.getUser()
     const userId = userData?.user?.id
 
-    const { data, error } = await supabase
+    const payloadBase = {
+      titulo: titulo.trim(),
+      plataforma,
+      conta,
+      status,
+      notas: notas.trim(),
+      referencia: referencia.trim(),
+      user_id: userId,
+    }
+
+    let { data, error } = await supabase
       .from('conteudos')
-      .insert([
-        {
-          titulo: titulo.trim(),
-          plataforma,
-          conta,
-          status,
-          notas: notas.trim(),
-          user_id: userId,
-        },
-      ])
+      .insert([payloadBase])
       .select()
       .single()
+
+    // Fallback caso a coluna referencia ainda não exista no banco
+    if (error && String(error.message || '').toLowerCase().includes('referencia')) {
+      const { referencia: _omit, ...semRef } = payloadBase
+      const retry = await supabase.from('conteudos').insert([semRef]).select().single()
+      data = retry.data
+      error = retry.error
+    }
 
     if (!error && data) {
       setItens((prev) => [data, ...prev])
       setTitulo('')
       setNotas('')
+      setReferencia('')
       setStatus('Ideia')
     }
     setSalvando(false)
@@ -100,6 +118,10 @@ export default function Conteudo() {
     }
   }
 
+  // Contadores respeitando a conta selecionada (para status) e o status selecionado (para conta)
+  const baseStatus = filtroConta === 'Todas' ? itens : itens.filter((i) => i.conta === filtroConta)
+  const baseConta = filtroStatus === 'Todos' ? itens : itens.filter((i) => i.status === filtroStatus)
+
   const filtrados = itens.filter((item) => {
     const bateStatus = filtroStatus === 'Todos' || item.status === filtroStatus
     const bateConta = filtroConta === 'Todas' || item.conta === filtroConta
@@ -108,7 +130,7 @@ export default function Conteudo() {
 
   return (
     <div className="space-y-6">
-      {/* Seleção de conta, plataforma e criação de ideia/roteiro */}
+      {/* Formulário */}
       <form
         onSubmit={adicionar}
         className="rounded-2xl border border-[#E5DBD0] bg-[#EFE9E1] p-5 space-y-4"
@@ -149,6 +171,14 @@ export default function Conteudo() {
           className="w-full rounded-xl border border-[#D8CBB9] bg-[#F7F3EE] px-4 py-2.5 text-sm text-[#4A3426] placeholder-[#9B8778] focus:outline-none focus:border-[#4A3426]"
         />
 
+        <input
+          type="text"
+          placeholder="Referência ou link (TikTok, Drive, áudio, inspiração)..."
+          value={referencia}
+          onChange={(e) => setReferencia(e.target.value)}
+          className="w-full rounded-xl border border-[#D8CBB9] bg-[#F7F3EE] px-4 py-2.5 text-sm text-[#4A3426] placeholder-[#9B8778] focus:outline-none focus:border-[#4A3426]"
+        />
+
         <div className="flex flex-wrap items-center justify-between gap-3">
           <select
             value={status}
@@ -170,43 +200,51 @@ export default function Conteudo() {
         </div>
       </form>
 
-      {/* Filtros por status e por conta */}
+      {/* Filtros com contadores por status e por @ */}
       <div className="space-y-3">
         <div className="flex flex-wrap gap-2">
-          {['Todos', ...STATUS_OPCOES].map((s) => (
-            <button
-              key={s}
-              onClick={() => setFiltroStatus(s)}
-              className={`rounded-full px-4 py-1.5 text-xs font-medium transition ${
-                filtroStatus === s
-                  ? 'bg-[#4A3426] text-[#F7F3EE]'
-                  : 'bg-[#EFE9E1] text-[#6B5344] hover:bg-[#E5DBD0]'
-              }`}
-            >
-              {s}
-            </button>
-          ))}
+          {['Todos', ...STATUS_OPCOES].map((s) => {
+            const total = s === 'Todos' ? baseStatus.length : baseStatus.filter((i) => i.status === s).length
+            return (
+              <button
+                key={s}
+                onClick={() => setFiltroStatus(s)}
+                className={`rounded-full px-4 py-1.5 text-xs font-medium transition flex items-center gap-1.5 ${
+                  filtroStatus === s
+                    ? 'bg-[#4A3426] text-[#F7F3EE]'
+                    : 'bg-[#EFE9E1] text-[#6B5344] hover:bg-[#E5DBD0]'
+                }`}
+              >
+                <span>{s}</span>
+                <span className="opacity-75">({total})</span>
+              </button>
+            )
+          })}
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
           <span className="text-xs font-medium text-[#8A7363] mr-1">Conta:</span>
-          {['Todas', ...CONTAS].map((c) => (
-            <button
-              key={c}
-              onClick={() => setFiltroConta(c)}
-              className={`rounded-full px-3.5 py-1 text-xs font-medium border transition ${
-                filtroConta === c
-                  ? 'border-[#9C6F50] bg-[#9C6F50] text-[#F7F3EE]'
-                  : 'border-[#D8CBB9] bg-[#F7F3EE] text-[#6B5344] hover:bg-[#EFE9E1]'
-              }`}
-            >
-              {c}
-            </button>
-          ))}
+          {['Todas', ...CONTAS].map((c) => {
+            const total = c === 'Todas' ? baseConta.length : baseConta.filter((i) => i.conta === c).length
+            return (
+              <button
+                key={c}
+                onClick={() => setFiltroConta(c)}
+                className={`rounded-full px-3.5 py-1 text-xs font-medium border transition flex items-center gap-1.5 ${
+                  filtroConta === c
+                    ? 'border-[#9C6F50] bg-[#9C6F50] text-[#F7F3EE]'
+                    : 'border-[#D8CBB9] bg-[#F7F3EE] text-[#6B5344] hover:bg-[#EFE9E1]'
+                }`}
+              >
+                <span>{c}</span>
+                <span className="opacity-80">({total})</span>
+              </button>
+            )
+          })}
         </div>
       </div>
 
-      {/* Lista de roteiros e ideias */}
+      {/* Lista de conteúdos */}
       {loading ? (
         <p className="text-sm text-[#8A7363]">Carregando conteúdos...</p>
       ) : filtrados.length === 0 ? (
@@ -215,58 +253,71 @@ export default function Conteudo() {
         </div>
       ) : (
         <div className="space-y-3">
-          {filtrados.map((item) => (
-            <div
-              key={item.id}
-              className="rounded-2xl border border-[#E5DBD0] bg-[#EFE9E1] p-4 flex flex-col gap-3 md:flex-row md:items-start md:justify-between"
-            >
-              <div className="space-y-1">
-                <div className="flex flex-wrap items-center gap-2">
-                  <span className="text-xs font-medium uppercase tracking-wide text-[#8A7363]">
-                    {item.plataforma}
-                  </span>
-                  {item.conta && (
-                    <span className="text-xs font-medium text-[#9C6F50]">
-                      • {item.conta}
+          {filtrados.map((item) => {
+            const urlRef = normalizarLink(item.referencia)
+            return (
+              <div
+                key={item.id}
+                className="rounded-2xl border border-[#E5DBD0] bg-[#EFE9E1] p-4 flex flex-col gap-3 md:flex-row md:items-start md:justify-between"
+              >
+                <div className="space-y-1.5">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="text-xs font-medium uppercase tracking-wide text-[#8A7363]">
+                      {item.plataforma}
                     </span>
+                    {item.conta && (
+                      <span className="text-xs font-medium text-[#9C6F50]">
+                        • {item.conta}
+                      </span>
+                    )}
+                    <span
+                      className={`rounded-full px-2.5 py-0.5 text-[11px] font-medium ${
+                        STATUS_ESTILO[item.status] || 'bg-[#EDE6DC] text-[#5C4332]'
+                      }`}
+                    >
+                      {item.status}
+                    </span>
+                  </div>
+                  <h3 className="text-base font-medium text-[#3D2A1D]">{item.titulo}</h3>
+                  {item.notas && (
+                    <p className="text-sm text-[#6B5344] whitespace-pre-line">{item.notas}</p>
                   )}
-                  <span
-                    className={`rounded-full px-2.5 py-0.5 text-[11px] font-medium ${
-                      STATUS_ESTILO[item.status] || 'bg-[#EDE6DC] text-[#5C4332]'
-                    }`}
-                  >
-                    {item.status}
-                  </span>
+                  {item.referencia && (
+                    <a
+                      href={urlRef}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="inline-flex items-center gap-1 text-xs font-medium text-[#9C6F50] underline underline-offset-2 hover:text-[#4A3428]"
+                    >
+                      ↗ {item.referencia}
+                    </a>
+                  )}
                 </div>
-                <h3 className="text-base font-medium text-[#3D2A1D]">{item.titulo}</h3>
-                {item.notas && (
-                  <p className="text-sm text-[#6B5344] whitespace-pre-line">{item.notas}</p>
-                )}
-              </div>
 
-              <div className="flex items-center gap-2 shrink-0">
-                <select
-                  value={item.status}
-                  onChange={(e) => mudarStatus(item.id, e.target.value)}
-                  className="rounded-lg border border-[#D8CBB9] bg-[#F7F3EE] px-2.5 py-1.5 text-xs text-[#4A3426] focus:outline-none"
-                >
-                  {STATUS_OPCOES.map((s) => (
-                    <option key={s} value={s}>{s}</option>
-                  ))}
-                </select>
-                <button
-                  onClick={() => excluir(item.id)}
-                  className="rounded-lg px-2.5 py-1.5 text-xs text-[#8A4F42] hover:bg-[#E8D8D2] transition"
-                >
-                  Excluir
-                </button>
+                <div className="flex items-center gap-2 shrink-0">
+                  <select
+                    value={item.status}
+                    onChange={(e) => mudarStatus(item.id, e.target.value)}
+                    className="rounded-lg border border-[#D8CBB9] bg-[#F7F3EE] px-2.5 py-1.5 text-xs text-[#4A3426] focus:outline-none"
+                  >
+                    {STATUS_OPCOES.map((s) => (
+                      <option key={s} value={s}>{s}</option>
+                    ))}
+                  </select>
+                  <button
+                    onClick={() => excluir(item.id)}
+                    className="rounded-lg px-2.5 py-1.5 text-xs text-[#8A4F42] hover:bg-[#E8D8D2] transition"
+                  >
+                    Excluir
+                  </button>
+                </div>
               </div>
-            </div>
-          ))}
+            )
+          })}
         </div>
       )}
 
-      {/* Quadro semanal logo embaixo */}
+      {/* Quadro semanal */}
       <OrganizacaoSemanal />
     </div>
   )
