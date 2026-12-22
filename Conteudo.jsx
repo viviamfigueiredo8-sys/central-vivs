@@ -263,8 +263,7 @@ export default function Conteudo() {
               </div>
             </div>
           ))}
-        </div>
-</div>
+       </div>
       )}
 
       <OrganizacaoSemanal />
