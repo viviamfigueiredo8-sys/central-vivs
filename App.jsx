@@ -3,6 +3,7 @@ import { supabase } from './supabase'
 import CommandBar from './CommandBar.jsx'
 import Login from './Login.jsx'
 import Conteudo from './Conteudo.jsx'
+import Agenda from './Agenda.jsx'
 
 const tabs = [
   { id: 'conteudo', label: 'Conteúdo', short: 'Conteúdo', icon: 'M4 20h4L19 9l-4-4L4 16v4z' },
