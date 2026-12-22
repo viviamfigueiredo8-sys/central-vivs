@@ -71,6 +71,12 @@ const CARDS_INICIAIS = [
   { id: 'dom-1', dia: 'domingo', horario: '', titulo: 'Descanso / revisão da semana', tag: 'Rotina', cor: 'oliva', quantidade: '', feito: false },
 ]
 
+const BANCO_INICIAL = [
+  { id: 'b-1', tipo: 'Gancho', texto: 'POV: você parou de gravar tudo no improviso e organizou a semana em 10 min.' },
+  { id: 'b-2', tipo: 'B-Roll', texto: 'Café caindo na caneca + notebook aberto + luz natural da manhã.' },
+  { id: 'b-3', tipo: 'Gancho', texto: '3 coisas que eu faria diferente na minha rotina de UGC Tech.' },
+]
+
 export default function OrganizacaoSemanal() {
   const [cards, setCards] = useState(CARDS_INICIAIS)
   const [diaAtivoForm, setDiaAtivoForm] = useState(null)
@@ -81,6 +87,11 @@ export default function OrganizacaoSemanal() {
   const [quantidade, setQuantidade] = useState('')
   const [tag, setTag] = useState('Social Media')
   const [cor, setCor] = useState('caramelo')
+
+  // Banco de Ganchos / B-Roll
+  const [bancoItens, setBancoItens] = useState(BANCO_INICIAL)
+  const [novoTipoBanco, setNovoTipoBanco] = useState('Gancho')
+  const [novoTextoBanco, setNovoTextoBanco] = useState('')
 
   function adicionarCard(e, dia) {
     e.preventDefault()
@@ -116,15 +127,43 @@ export default function OrganizacaoSemanal() {
     setCards((prev) => prev.filter((c) => c.id !== id))
   }
 
+  function resetarSemana() {
+    setCards(CARDS_INICIAIS.map((c) => ({ ...c, feito: false })))
+    setDiaAtivoForm(null)
+    setFiltroTag('Todas')
+  }
+
+  function adicionarBanco(e) {
+    e.preventDefault()
+    if (!novoTextoBanco.trim()) return
+    setBancoItens((prev) => [
+      { id: `banco-${Date.now()}`, tipo: novoTipoBanco, texto: novoTextoBanco.trim() },
+      ...prev,
+    ])
+    setNovoTextoBanco('')
+  }
+
+  function excluirBanco(id) {
+    setBancoItens((prev) => prev.filter((item) => item.id !== id))
+  }
+
   const tagsDisponiveis = ['Todas', 'Social Media', 'UGC Tech', 'YouTube', 'Rotina', 'Pausa']
 
   return (
-    <section className="mt-10 space-y-4 border-t border-[#E5DBD0] pt-8">
+    <section className="mt-10 space-y-5 border-t border-[#E5DBD0] pt-8">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <p className="text-xs uppercase tracking-wider text-[#9C6F50]">Quadro semanal</p>
           <h2 className="font-titulo text-2xl text-[#3D2A1D]">Organização Semanal</h2>
         </div>
+
+        <button
+          type="button"
+          onClick={resetarSemana}
+          className="rounded-xl border border-[#D8CBB9] bg-[#F7F3EE] px-4 py-2 text-xs font-medium text-[#4A3428] hover:bg-[#EFE9E1] transition"
+        >
+          Resetar semana
+        </button>
       </div>
 
       <div className="flex flex-wrap gap-2">
@@ -297,6 +336,66 @@ export default function OrganizacaoSemanal() {
             </div>
           )
         })}
+
+        {/* Card final: Banco de Ganchos / B-Roll */}
+        <div className="w-80 shrink-0 snap-start rounded-2xl border border-[#D8CBB9] bg-[#EFE9E1] p-3.5 flex flex-col gap-3">
+          <div className="flex items-center justify-between px-1">
+            <h3 className="text-xs font-semibold uppercase tracking-wide text-[#4A3428]">
+              Banco de Ganchos / B-Roll
+            </h3>
+            <span className="rounded-full bg-[#F7F3EE] px-2 py-0.5 text-[11px] font-medium text-[#8A7363]">
+              {bancoItens.length}
+            </span>
+          </div>
+
+          <form onSubmit={adicionarBanco} className="space-y-2 rounded-xl border border-[#DFD3C5] bg-[#F7F3EE] p-2.5">
+            <div className="flex gap-1.5">
+              <select
+                value={novoTipoBanco}
+                onChange={(e) => setNovoTipoBanco(e.target.value)}
+                className="rounded-lg border border-[#D8CBB9] bg-white px-2 py-1 text-[11px] text-[#4A3428]"
+              >
+                <option value="Gancho">Gancho</option>
+                <option value="B-Roll">B-Roll</option>
+              </select>
+              <input
+                type="text"
+                placeholder="Novo gancho ou take..."
+                value={novoTextoBanco}
+                onChange={(e) => setNovoTextoBanco(e.target.value)}
+                className="flex-1 rounded-lg border border-[#D8CBB9] bg-white px-2.5 py-1 text-xs text-[#4A3428] focus:outline-none"
+              />
+            </div>
+            <button
+              type="submit"
+              className="w-full rounded-lg bg-[#4A3428] py-1.5 text-xs font-medium text-[#F7F3EE] hover:bg-[#3A281D] transition"
+            >
+              + Guardar no banco
+            </button>
+          </form>
+
+          <div className="space-y-2 max-h-[420px] overflow-y-auto pr-0.5">
+            {bancoItens.map((item) => (
+              <div
+                key={item.id}
+                className="rounded-xl border border-[#DFD3C5] bg-[#F7F3EE] p-3 space-y-1.5"
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <span className="rounded-md bg-[#9C6F50] px-2 py-0.5 text-[10px] font-semibold text-[#F7F3EE]">
+                    {item.tipo}
+                  </span>
+                  <button
+                    onClick={() => excluirBanco(item.id)}
+                    className="text-[11px] text-[#8A4F42] hover:underline"
+                  >
+                    ×
+                  </button>
+                </div>
+                <p className="text-xs leading-relaxed text-[#3D2A1D]">{item.texto}</p>
+              </div>
+            ))}
+          </div>
+        </div>
       </div>
     </section>
   )
