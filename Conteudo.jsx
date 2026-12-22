@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { supabase } from './supabase'
+import OrganizacaoSemanal from './OrganizacaoSemanal.jsx'
 
 const STATUS_OPCOES = ['Ideia', 'Roteiro', 'Gravar', 'Editar', 'Postado']
 const PLATAFORMAS = ['TikTok', 'Instagram', 'YouTube', 'UGC']
@@ -263,7 +264,10 @@ export default function Conteudo() {
             </div>
           ))}
         </div>
+</div>
       )}
+
+      <OrganizacaoSemanal />
     </div>
   )
 }
